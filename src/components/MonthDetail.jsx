@@ -71,7 +71,7 @@ export default function MonthDetail({ year, month, allData, onBack, metric, setM
 
     // Busiest Day
     const busiestDay = monthDays.reduce((max, curr) => curr.val > max.val ? curr : max, { val: 0, date: "" });
-    const busiestDateStr = busiestDay.date ? new Date(busiestDay.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : "N/A";
+    const busiestDateStr = busiestDay.date ? new Date(`${busiestDay.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : "N/A";
 
     // Vibe Color
     const vibeColor = getSentimentStyle(month).color;

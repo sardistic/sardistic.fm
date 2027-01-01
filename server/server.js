@@ -1,5 +1,6 @@
-const express = require('express');
 require('dotenv').config();
+require('./timezone'); // before anything builds a Date
+const express = require('express');
 const sqlite3 = require('sqlite3').verbose();
 const cors = require('cors');
 const path = require('path');
@@ -11,6 +12,7 @@ const { syncScrobbles } = require('./sync');
 const { generatePayload } = require('./regenerate_payload');
 const { isBlocked, isBlockedName } = require('./blocklist');
 const { buildCatalog, generateJukebox, PRESET_IDS } = require('./jukebox');
+const { buildYearReview } = require('./yearReview');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -671,21 +673,18 @@ app.get('/api/recent/:period', async (req, res) => {
     }
 });
 
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 
 // GET YouTube ID
 app.get('/api/youtube/search', (req, res) => {
     const query = req.query.q;
-    if (!query) return res.status(400).json({ error: 'Query required' });
+    if (!query || typeof query !== 'string') return res.status(400).json({ error: 'Query required' });
 
-    // Sanitize query to prevent shell injection/syntax errors (remove quotes)
-    const sanitizedQuery = query.replace(/["'$`]/g, '');
+    // Arguments go straight to yt-dlp with no shell in between, so nothing in a
+    // visitor's query can be interpreted as a command.
+    const args = [`ytsearch1:${query}`, '--print', 'id', '--no-warnings', '--no-playlist', '--match-filter', '!is_live'];
 
-    // Use yt-dlp to find the video ID
-    // Command: yt-dlp "ytsearch1:QUERY" --get-id --no-warnings --no-playlist
-    const cmd = `yt-dlp "ytsearch1:${sanitizedQuery}" --print id --no-warnings --no-playlist --match-filter "!is_live"`;
-
-    exec(cmd, (error, stdout, stderr) => {
+    execFile('yt-dlp', args, { timeout: 30000 }, (error, stdout, stderr) => {
         if (error) {
             console.error(`yt-dlp error: ${error.message}`);
             console.error(`stderr: ${stderr}`);
@@ -859,6 +858,60 @@ app.get('/api/jukebox', async (req, res) => {
         console.error('Failed to generate jukebox queue:', error.message);
         res.status(500).json({ error: 'Failed to generate jukebox queue' });
     }
+});
+
+// Year in Review. Finished years never change and the current one only changes
+// when a sync adds plays, so results are cached against the scrobble count.
+const yearReviewCache = new Map();
+let trackDurations = null;
+
+function loadTrackDurations() {
+    if (!trackDurations) {
+        try {
+            trackDurations = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'track_durations.json'), 'utf8'));
+        } catch (err) {
+            console.error('Failed to load duration cache:', err.message);
+            trackDurations = {};
+        }
+    }
+    return trackDurations;
+}
+
+app.get('/api/year-review/:year', (req, res) => {
+    const thisYear = new Date().getFullYear();
+    const year = Number(req.params.year);
+    if (!/^\d{4}$/.test(req.params.year) || year < 2000 || year > thisYear) {
+        return res.status(400).json({ error: 'Invalid year' });
+    }
+
+    db.get('SELECT COUNT(*) AS n FROM scrobbles', (countErr, state) => {
+        if (countErr) return res.status(500).json({ error: 'Failed to build year review' });
+
+        // The finished year is part of the key so "so far" clears at midnight
+        // even if nothing has been played since.
+        const version = `${state.n}:${thisYear}`;
+        const cached = yearReviewCache.get(year);
+        if (cached && cached.version === version) {
+            return cached.review
+                ? res.json(cached.review)
+                : res.status(404).json({ error: `No listening recorded in ${year}` });
+        }
+
+        db.all(
+            'SELECT artist, track, album, timestamp, image_url FROM scrobbles ORDER BY timestamp ASC',
+            [],
+            (err, rows) => {
+                if (err) {
+                    console.error('Failed to read scrobbles for year review:', err.message);
+                    return res.status(500).json({ error: 'Failed to build year review' });
+                }
+                const review = buildYearReview(rows.filter((row) => !isBlocked(row)), year, loadTrackDurations());
+                yearReviewCache.set(year, { version, review });
+                if (!review) return res.status(404).json({ error: `No listening recorded in ${year}` });
+                res.json(review);
+            }
+        );
+    });
 });
 
 // Get most played track per year (for year card album art)

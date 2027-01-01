@@ -250,8 +250,24 @@ const DailyHistoryChart = memo(({ data, metric, onHoverMonth, activeMonth }) => 
     return prev.metric === next.metric && prev.data === next.data && prev.activeMonth === next.activeMonth;
 });
 
-export default function YearDetail({ year, data = {}, onBack, allData, metric, setMetric, onArtistClick, onMonthClick, onYearClick, nowPlaying, isListening, onPlayContext, queueLoading }) {
+// The payload names artists { name, count }; this view reads the short { n, c }
+// form it was first written against. Accept either.
+const shortArtist = (a) => (a && !a.n ? { ...a, n: a.name, c: a.count } : a);
+
+function withShortArtists(payload) {
+    if (!payload?.years) return payload;
+    return {
+        ...payload,
+        years: Object.fromEntries(Object.entries(payload.years).map(([y, info]) => [
+            y, { ...info, top_artists: (info.top_artists || []).map(shortArtist) }
+        ]))
+    };
+}
+
+export default function YearDetail({ year, onBack, allData: payload, onReviewClick, metric, setMetric, onArtistClick, onMonthClick, onYearClick, nowPlaying, isListening, onPlayContext, queueLoading }) {
     const requestRef = useRef(null);
+    const allData = useMemo(() => withShortArtists(payload), [payload]);
+    const data = allData?.years?.[year] || {};
 
     // --- Navigation Logic ---
     const sortedYears = Object.keys(allData?.years || {}).sort((a, b) => b - a);
@@ -493,7 +509,8 @@ export default function YearDetail({ year, data = {}, onBack, allData, metric, s
         return shifted;
     };
     const rawHours = data.hours || Array(24).fill(0);
-    const shiftedHours = shiftHours(rawHours, -5);
+    // Payloads that carry a timezone are already in local hours; older ones are UTC.
+    const shiftedHours = allData?.meta?.timezone ? rawHours : shiftHours(rawHours, -5);
     const maxHourIndex = shiftedHours.reduce((iMax, x, i, arr) => x > arr[iMax] ? i : iMax, 0);
     const formatHour = (h) => {
         if (h === 0) return "Midnight";
@@ -549,7 +566,7 @@ export default function YearDetail({ year, data = {}, onBack, allData, metric, s
             .filter(([k]) => k.startsWith(yearPrefix));
         if (yearDates.length > 0) {
             const [bestDate, bestCount] = yearDates.reduce((max, curr) => curr[1] > max[1] ? curr : max, yearDates[0]);
-            const dateObj = new Date(bestDate);
+            const dateObj = new Date(`${bestDate}T00:00:00`); // local midnight, not UTC
             peakDateStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             peakDateCount = bestCount;
         }
@@ -1075,6 +1092,13 @@ export default function YearDetail({ year, data = {}, onBack, allData, metric, s
                     </div>
                 </motion.div>
             </div>
+
+            {onReviewClick && data.total > 0 && (
+                <button type="button" className="yr-banner" onClick={() => onReviewClick(year)}>
+                    <span>{year} in review</span>
+                    <ArrowRight size={28} aria-hidden="true" />
+                </button>
+            )}
 
             {/* Insight Cards Row 2 */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">

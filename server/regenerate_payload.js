@@ -1,3 +1,4 @@
+const { monthKey } = require('./timezone');
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const fs = require('fs');
@@ -100,14 +101,17 @@ async function generatePayload(dbInstance = null) {
             unique_artists: 0, // calc later
             first_scrobble: scrobbles[0]?.timestamp,
             last_scrobble: scrobbles[scrobbles.length - 1]?.timestamp,
-            update_time: new Date().toISOString()
+            update_time: new Date().toISOString(),
+            // Hours, days and months below are in this zone. Payloads written before
+            // this field existed are in UTC.
+            timezone: process.env.TZ
         };
 
         const timeline = {}; // YYYY-MM-DD -> count
         const historyMap = {}; // YYYY-MM -> { count, minutes, albums: {}, tracks: {}, img: null }
         const yearsMap = {}; // YYYY -> { count, minutes, albums: {}, tracks: {}, artists: {}, months: [0]*12, days: [0]*7 }
 
-        // Force initialize current year (2026) ensuring it appears even if empty
+        // Force initialize current year ensuring it appears even if empty
         const currentYear = new Date().getFullYear().toString();
         yearsMap[currentYear] = {
             count: 0,
@@ -389,7 +393,7 @@ async function generatePayload(dbInstance = null) {
             const g = artistGenre[s2.artist];
             if (!g) { genreUnknown++; return; }
             genreClassified++;
-            const month = new Date(s2.timestamp * 1000).toISOString().slice(0, 7);
+            const month = monthKey(new Date(s2.timestamp * 1000));
             const row = genreMonths[month] || (genreMonths[month] = new Array(GENRE_LIST.length).fill(0));
             row[GENRE_LIST.indexOf(g)] += 1;
         });

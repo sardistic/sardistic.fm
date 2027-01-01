@@ -67,3 +67,19 @@ html:not(.lite) {
   --viz-8: #e66767;
   --viz-other: #6f6f6b;
 }
+
+/* Year in Review banner, shown December through January */
+.yr-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  margin-bottom: 24px;
+  padding: 16px 22px;
+  background: #ffdf3d;
+  color: #111014;
+  font: 800 clamp(22px, 3vw, 34px)/1.05 "Bahnschrift", "Arial Narrow", sans-serif;
+  text-align: left;
+}
+.yr-banner:hover { background: #fff; }

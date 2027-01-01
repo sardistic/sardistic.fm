@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, useAnimationFrame, MotionConfig } from 'framer-motion';
-import { LayoutDashboard, Calendar, Music, User, Zap, Mic, MicOff, Layers, MessageSquare, X, Github, ChevronDown, BookOpen, PenTool, MessageCircle, Sparkles, Leaf } from 'lucide-react';
+import { LayoutDashboard, Calendar, Music, User, Zap, Mic, MicOff, Layers, MessageSquare, X, Github, ChevronDown, ChevronRight, BookOpen, PenTool, MessageCircle, Sparkles, Leaf } from 'lucide-react';
 import Overview from './components/Overview';
 import FluidBackground from './components/FluidBackground';
 import { AnalyticsProvider } from './components/AnalyticsProvider';
@@ -9,6 +9,7 @@ import PersistentPlayer from './components/PersistentPlayer';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AudioReactiveProvider, useAudioReactive } from './components/AudioReactiveContext';
 import { useLite, toggleLite } from './lite';
+import { reviewPath, reviewYearFromPath, seasonalReviewYear } from './review';
 import './lite.css';
 import './viz.css';
 
@@ -16,6 +17,7 @@ const YearDetail = React.lazy(() => import('./components/YearDetail'));
 const MonthDetail = React.lazy(() => import('./components/MonthDetail'));
 const ArtistProfile = React.lazy(() => import('./components/ArtistProfile'));
 const BingeReport = React.lazy(() => import('./components/BingeReport'));
+const YearReview = React.lazy(() => import('./components/YearReview'));
 const Library = React.lazy(() => import('./components/Library'));
 const Jukebox = React.lazy(() => import('./components/Jukebox'));
 const ShaderBackground = React.lazy(() => import('./components/ShaderBackground'));
@@ -432,6 +434,7 @@ const NavDropdown = ({ label, links }) => {
 // Inner Content Component
 function MainDashboard() {
   const [view, setView] = useState('overview'); // overview, year, artist, binges, jukebox
+  const [reviewYear, setReviewYear] = useState(() => reviewYearFromPath());
   const [selectedYear, setSelectedYear] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [selectedArtist, setSelectedArtist] = useState(null);
@@ -675,6 +678,25 @@ function MainDashboard() {
   };
 
 
+
+  // Year in Review has its own address so a year can be linked to directly.
+  useEffect(() => {
+    const syncFromAddress = () => setReviewYear(reviewYearFromPath());
+    window.addEventListener('popstate', syncFromAddress);
+    return () => window.removeEventListener('popstate', syncFromAddress);
+  }, []);
+
+  const openReview = (year) => {
+    window.history.pushState(null, '', reviewPath(year));
+    setReviewYear(Number(year));
+  };
+
+  const closeReview = () => {
+    window.history.pushState(null, '', '/');
+    setReviewYear(null);
+  };
+
+  const promotedReviewYear = seasonalReviewYear();
 
   // View Handlers
   const handleYearClick = (year) => {
@@ -1060,6 +1082,12 @@ function MainDashboard() {
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.4 }}
               >
+                {promotedReviewYear && data.years?.[promotedReviewYear] && (
+                  <button type="button" className="yr-banner" onClick={() => openReview(promotedReviewYear)}>
+                    <span>{promotedReviewYear} in review</span>
+                    <ChevronRight size={28} aria-hidden="true" />
+                  </button>
+                )}
                 <Overview
                   data={data}
                   metric={metric}
@@ -1137,8 +1165,8 @@ function MainDashboard() {
               >
                 <YearDetail
                   year={selectedYear}
-                  data={data.years[selectedYear]}
                   allData={data}
+                  onReviewClick={openReview}
                   onBack={goHome}
                   onArtistClick={handleArtistClick}
                   onMonthClick={handleMonthClick}
@@ -1210,6 +1238,18 @@ function MainDashboard() {
           </React.Suspense>
         </motion.main>
       </AnalyticsProvider>
+
+      {reviewYear && (
+        <React.Suspense fallback={null}>
+          <YearReview
+            year={reviewYear}
+            serverUrl={SERVER_URL}
+            genres={data?.genres}
+            onClose={closeReview}
+            onPlay={(tracks) => { closeReview(); playContext(tracks, 'year-review'); }}
+          />
+        </React.Suspense>
+      )}
 
       {data && <footer className="mt-20 py-10 border-t border-white/5 text-center text-gray-400 text-xs relative z-10 bg-black/50 backdrop-blur-sm">
         <div className="flex items-center justify-center gap-4">

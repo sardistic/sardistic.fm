@@ -60,6 +60,7 @@ async function getAllTracksSince(since) {
     const allTracks = [];
     let page = 1;
     let totalPages = 1;
+    let attempt = 0;
 
     do {
         const params = {
@@ -99,12 +100,19 @@ async function getAllTracksSince(since) {
 
             console.log(`Fetched page ${page}/${totalPages} (${validTracks.length} tracks)`);
             page++;
+            attempt = 0;
 
             // Rate limiting: wait 200ms between requests
             await new Promise(resolve => setTimeout(resolve, 200));
         } catch (error) {
             console.error(`Error fetching page ${page}:`, error.message);
-            break;
+            // Pages arrive newest first and the caller advances its sync marker to
+            // the newest play it receives. Returning a partial list would therefore
+            // skip the older pages permanently, so retry and then fail the whole
+            // sync; the next scheduled run starts again from the same marker.
+            attempt++;
+            if (attempt >= 3) throw error;
+            await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
         }
     } while (page <= totalPages);
 

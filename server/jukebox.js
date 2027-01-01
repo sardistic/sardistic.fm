@@ -1,3 +1,5 @@
+const { monthKey, dayKey } = require('./timezone');
+
 const DAY_SECONDS = 24 * 60 * 60;
 
 const PRESET_IDS = new Set([
@@ -19,10 +21,10 @@ const PRESET_IDS = new Set([
 
 const normalizeKey = (value) => String(value || '').trim().toLocaleLowerCase();
 
-const getYear = (timestamp) => new Date(timestamp * 1000).getUTCFullYear();
-const getMonth = (timestamp) => new Date(timestamp * 1000).getUTCMonth() + 1;
-const getDayKey = (timestamp) => new Date(timestamp * 1000).toISOString().slice(0, 10);
-const getMonthKey = (timestamp) => new Date(timestamp * 1000).toISOString().slice(0, 7);
+const getYear = (timestamp) => new Date(timestamp * 1000).getFullYear();
+const getMonth = (timestamp) => new Date(timestamp * 1000).getMonth() + 1;
+const getDayKey = (timestamp) => dayKey(new Date(timestamp * 1000));
+const getMonthKey = (timestamp) => monthKey(new Date(timestamp * 1000));
 
 const formatMonth = (monthKey) => {
     const [year, month] = monthKey.split('-').map(Number);

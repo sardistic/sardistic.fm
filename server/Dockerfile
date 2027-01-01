@@ -1,4 +1,4 @@
-FROM node:18-alpine
+FROM node:22-alpine
 
 # Install Python and dependencies for yt-dlp
 # apk is generally faster and more reliable on Railway's default runners than apt-get in some cases

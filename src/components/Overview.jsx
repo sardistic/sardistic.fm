@@ -161,7 +161,7 @@ function Overview({ data, onYearClick, onArtistClick, onLibraryClick, metric, se
             let label = d.date;
             try {
                 // V14 Polish: Use full "Month Year" to avoid "Sep 12" looking like a day
-                label = new Date(d.date + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                label = new Date(d.date + '-01T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
             } catch { /* Use the raw date label when parsing fails. */ }
 
             const st = monthStats[d.date] || { activeDays: 0, perActiveDay: 0, peakDay: 0, peakDate: null, minutes: minutes };
@@ -218,7 +218,7 @@ function Overview({ data, onYearClick, onArtistClick, onLibraryClick, metric, se
                     named.forEach((n) => { row[n] = Math.round((row[n] / total) * 1000) / 10; });
                 }
                 try {
-                    row.label = new Date(month + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                    row.label = new Date(month + '-01T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
                 } catch { row.label = month; }
                 return row;
             })
